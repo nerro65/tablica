@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Tables App - Общие таблицы</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 8px;
+            background: transparent;
+            color: var(--tg-theme-text-color, #000000);
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            width: 100%;
+            max-width: 100%;
+            overflow-x: auto;
+            align-items: center;
+        }
+
+        .table-section {
+            background: transparent;
+            border-radius: 12px;
+            padding: 8px;
+            display: inline-flex;
+            flex-direction: column;
+            width: auto;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 6px;
+            background: transparent;
+            padding: 4px 6px;
+            border-radius: 8px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .date-input {
+            border: 1px solid #ccc;
+            background: #fff;
+            color: #000;
+            font-size: 10px;
+            padding: 3px 4px;
+            border-radius: 6px;
+            text-align: center;
+            width: 85px;
+            flex-shrink: 0;
+            font-family: monospace;
+        }
+
+        .download-btn {
+            background: #3390ec;
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            width: 80px;
+            flex-shrink: 0;
+        }
+
+        .download-btn:active {
+            opacity: 0.7;
+        }
+
+        .clear-btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 6px;
+            width: 52px;
+            flex-shrink: 0;
+        }
+
+        .clear-btn:active {
+            opacity: 0.7;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            overflow-y: auto;
+            border-radius: 8px;
+            background: transparent;
+            display: inline-block;
+            width: auto;
+        }
+
+        table {
+            width: auto;
+            table-layout: fixed;
+            border-collapse: collapse;
+            background: transparent;
+            font-size: 9px;
+        }
+
+        th, td {
+            border: 1px solid rgba(0,0,0,0.1);
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        th {
+            background: transparent;
+            color: #000000;
+            font-weight: 600;
+            font-size: 10px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            width: 16px;
+            min-width: 16px;
+            max-width: 16px;
+            height: 16px;
+            line-height: 16px;
+            padding: 0;
+        }
+
+        td {
+            width: 16px;
+            min-width: 16px;
+            max-width: 16px;
+            height: 16px;
+            padding: 0;
+        }
+
+        .corner-cell {
+            position: relative;
+            width: 16px;
+            height: 16px;
+            background: transparent;
+            font-size: 8px;
+            font-weight: bold;
+            line-height: 1;
+        }
+        
+        .corner-cell .num1 {
+            position: absolute;
+            bottom: 2px;
+            left: 2px;
+            z-index: 2;
+            color: #000;
+            font-weight: bold;
+            font-size: 8px;
+        }
+        
+        .corner-cell .num2 {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            z-index: 2;
+            color: #000;
+            font-weight: bold;
+            font-size: 8px;
+        }
+
+        .color-cell {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.05s linear;
+            font-weight: bold;
+            font-size: 9px;
+            color: var(--tg-theme-text-color, #ffffff);
+            background-color: #ff6666;
+            text-shadow: 0 0 1px rgba(0,0,0,0.3);
+        }
+
+        .color-cell.no-color {
+            background-color: #d4d4d4;
+            cursor: not-allowed;
+            opacity: 0.7;
+            color: #666666;
+            text-shadow: none;
+        }
+
+        .color-cell.no-color:active {
+            transform: none;
+        }
+
+        .color-cell:active {
+            transform: scale(0.92);
+        }
+
+        .popup-menu {
+            position: fixed;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 6px 22px rgba(0,0,0,0.3);
+            min-width: 140px;
+            z-index: 1000;
+            border: 1px solid #aaa;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .popup-menu.show {
+            display: flex;
+        }
+
+        .popup-item {
+            padding: 8px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            border-bottom: 0.5px solid rgba(0,0,0,0.08);
+            color: #000000;
+            transition: background 0.2s;
+        }
+
+        .popup-item:last-child {
+            border-bottom: none;
+        }
+
+        .popup-item:hover {
+            background: rgba(0,0,0,0.07);
+        }
+
+        .popup-item:active {
+            background: rgba(0,0,0,0.1);
+        }
+
+        .info-bar {
+            margin-top: 8px;
+            font-size: 9px;
+            text-align: center;
+            background: rgba(245,245,245,0.8);
+            padding: 4px;
+            border-radius: 20px;
+            color: #000000;
+        }
+
+        .color-choice-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .color-choice-card {
+            background: white;
+            border-radius: 18px;
+            padding: 14px;
+            min-width: 200px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            color: #000000;
+        }
+
+        .color-choice-card h4 {
+            margin: 0 0 10px 0;
+            font-size: 12px;
+            color: #000000;
+            word-break: break-all;
+        }
+
+        .color-choice-card p {
+            margin: 0 0 10px 0;
+            font-size: 11px;
+            color: #000000;
+        }
+
+        .color-choice-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .color-choice-btn {
+            padding: 6px 12px;
+            border-radius: 30px;
+            border: none;
+            font-weight: 600;
+            font-size: 11px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .color-choice-btn:active {
+            transform: scale(0.95);
+        }
+
+        .color-choice-btn.green {
+            background: #66bb6a;
+            color: white;
+        }
+
+        .color-choice-btn.yellow {
+            background: #ffee58;
+            color: #333;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 3000;
+            animation: fadeIn 0.2s ease;
+        }
+
+        .loading-spinner {
+            background: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .loading-spinner::before {
+            content: '⏳';
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 480px) {
+            .toolbar {
+                gap: 4px;
+            }
+            
+            .date-input {
+                width: 75px;
+                font-size: 9px;
+            }
+            
+            .download-btn, .clear-btn {
+                font-size: 9px;
+                padding: 3px 6px;
+            }
+        }
+
+        .user-info {
+            background: rgba(245,245,245,0.8);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            margin-bottom: 8px;
+            text-align: center;
+            display: inline-block;
+            width: auto;
+        }
+    </style>
+</head>
+<body>
+    <div id="userInfo" class="user-info"></div>
+    <div class="app-container" id="appContainer">
+        <!-- Таблица 1 -->
+        <div class="table-section">
+            <div class="toolbar">
+                <input type="date" id="dateField1" class="date-input" value="2026-06-01">
+                <button id="globalDownloadBtn1" class="download-btn">📎 Файл</button>
+                <button id="clearDataBtn1" class="clear-btn">🗑️</button>
+            </div>
+            <div class="table-wrapper">
+                <table id="mainTable1">
+                    <thead id="tableHead1"></thead>
+                    <tbody id="tableBody1"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Таблица 2 -->
+        <div class="table-section">
+            <div class="toolbar">
+                <input type="date" id="dateField2" class="date-input" value="2026-06-01">
+                <button id="globalDownloadBtn2" class="download-btn">📎 Файл</button>
+                <button id="clearDataBtn2" class="clear-btn">🗑️</button>
+            </div>
+            <div class="table-wrapper">
+                <table id="mainTable2">
+                    <thead id="tableHead2"></thead>
+                    <tbody id="tableBody2"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div id="infoMsg" class="info-bar">⚡ Нажми на цветную ячейку → загрузить/скачать файл</div>
+    <div id="cellPopup" class="popup-menu"></div>
+
+    <script>
+        // Получение информации о пользователе из Telegram
+        let tg = window.Telegram?.WebApp;
+        let userData = null;
+        
+        if (tg) {
+            tg.ready();
+            tg.expand();
+            userData = tg.initDataUnsafe?.user;
+            
+            const userInfoDiv = document.getElementById('userInfo');
+            if (userData && userInfoDiv) {
+                const userName = userData.first_name || userData.username || 'Пользователь';
+                userInfoDiv.innerHTML = `👤 ${userName} | Ваши данные сохраняются локально в браузере`;
+            } else if (userInfoDiv) {
+                userInfoDiv.innerHTML = `👤 Демо-режим | Данные сохраняются в браузере`;
+            }
+        }
+        
+        // Столбцы от 0 до F
+        const columns = ['0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'];
+        // Строки от 0 до C
+        const rows = ['0','1','2','3','4','5','6','7','8','9','A','B','C'];
+        
+        // Цвета (только зеленый и желтый для выбора)
+        const colorList = {
+            red: '#ff6666',
+            green: '#66bb6a',
+            yellow: '#ffee58'
+        };
+        const colorNames = { red: 'Красный', green: 'Зелёный', yellow: 'Жёлтый' };
+        
+        // Лимит файла 10MB
+        const MAX_FILE_SIZE = 10 * 1024 * 1024;
+        
+        // Бесцветные ячейки: строка C, столбцы 8,9,A,B,C,D,E,F
+        const noColorCols = ['8','9','A','B','C','D','E','F'];
+        
+        function isNoColor(row, col) {
+            return row === 'C' && noColorCols.includes(col);
+        }
+        
+        // Глобальный объект для хранения менеджеров таблиц
+        let tableManagers = {};
+        let popupMenu = document.getElementById('cellPopup');
+        
+        function hidePopup() {
+            if (popupMenu) popupMenu.classList.remove('show');
+        }
+        
+        function showMessage(text, isError = false) {
+            const infoDiv = document.getElementById('infoMsg');
+            if (!infoDiv) {
+                console.log((isError ? '❌ ' : '✅ ') + text);
+                return;
+            }
+            
+            const original = infoDiv.innerHTML;
+            infoDiv.innerHTML = (isError ? '❌ ' : '✅ ') + text;
+            infoDiv.style.opacity = '1';
+            
+            setTimeout(() => {
+                if (infoDiv) infoDiv.innerHTML = original;
+            }, 2500);
+        }
+        
+        // Класс для управления таблицей
+        class TableManager {
+            constructor(tableNum, db) {
+                this.tableNum = tableNum;
+                this.dbPrefix = `table${tableNum}_`;
+                this.store = new Map();
+                this.globalFile = { data: null, name: null };
+                this.currentDate = '2026-06-01';
+                this.db = db;
+                this.saveTimeout = null;
+                this.activeModal = null;
+                this.savingIndicator = null;
+                this.initStore();
+            }
+            
+            initStore() {
+                for (let r of rows) {
+                    for (let c of columns) {
+                        const key = r + '|' + c;
+                        if (isNoColor(r, c)) {
+                            this.store.set(key, { color: null, fileData: null, fileName: null, noColor: true });
+                        } else {
+                            this.store.set(key, { color: 'red', fileData: null, fileName: null, noColor: false });
+                        }
+                    }
+                }
+            }
+            
+            getColorStyle(colorKey) {
+                if (!colorKey) return '#d4d4d4';
+                return colorList[colorKey] || colorList.red;
+            }
+            
+            makeKey(row, col) {
+                return row + '|' + col;
+            }
+            
+            setCellColor(row, col, newColor, showMsg = true) {
+                const key = this.makeKey(row, col);
+                const data = this.store.get(key);
+                if (data && !data.noColor) {
+                    data.color = newColor;
+                    this.store.set(key, data);
+                    this.scheduleSave();
+                    
+                    const cellDiv = document.querySelector(`.cell-t${this.tableNum}[data-row="${row}"][data-col="${col}"]`);
+                    if (cellDiv) {
+                        cellDiv.style.backgroundColor = this.getColorStyle(newColor);
+                    }
+                    if (showMsg) {
+                        showMessage('🎨 Цвет ' + row + ':' + col + ' → ' + colorNames[newColor]);
+                    }
+                }
+            }
+            
+            setCellFile(row, col, fileData, fileName) {
+                const key = this.makeKey(row, col);
+                const data = this.store.get(key);
+                if (data && !data.noColor) {
+                    const currentColor = data.color || 'red';
+                    
+                    data.fileData = fileData;
+                    data.fileName = fileName;
+                    data.color = currentColor;
+                    this.store.set(key, data);
+                    this.scheduleSave();
+                    
+                    const cellDiv = document.querySelector(`.cell-t${this.tableNum}[data-row="${row}"][data-col="${col}"]`);
+                    if (cellDiv) {
+                        cellDiv.innerHTML = '📄';
+                        cellDiv.style.fontSize = '9px';
+                        cellDiv.style.backgroundColor = this.getColorStyle(currentColor);
+                    }
+                    showMessage('📁 Файл "' + fileName + '" загружен в ' + row + ':' + col);
+                    this.showColorModal(row, col, fileName);
+                }
+            }
+            
+            downloadCellFile(row, col) {
+                const key = this.makeKey(row, col);
+                const data = this.store.get(key);
+                if (data && data.fileData && data.fileName && !data.noColor) {
+                    try {
+                        let base64 = data.fileData;
+                        if (base64.includes(',')) {
+                            base64 = base64.split(',')[1];
+                        }
+                        
+                        const binaryString = atob(base64);
+                        const bytes = new Uint8Array(binaryString.length);
+                        for (let i = 0; i < binaryString.length; i++) {
+                            bytes[i] = binaryString.charCodeAt(i);
+                        }
+                        
+                        const blob = new Blob([bytes]);
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = data.fileName;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        URL.revokeObjectURL(url);
+                        showMessage('⬇️ Скачан "' + data.fileName + '"');
+                    } catch (error) {
+                        console.error('Ошибка скачивания:', error);
+                        showMessage('❌ Ошибка при скачивании файла', true);
+                    }
+                } else {
+                    const msg = '❌ Нет файла в ячейке ' + row + ':' + col;
+                    if (tg) {
+                        tg.showAlert(msg);
+                    } else {
+                        alert(msg);
+                    }
+                }
+            }
+            
+            closeActiveModal() {
+                if (this.activeModal) {
+                    this.activeModal.remove();
+                    this.activeModal = null;
+                }
+            }
+            
+            showColorModal(row, col, fileName) {
+                this.closeActiveModal();
+                
+                const modal = document.createElement('div');
+                modal.className = 'color-choice-modal';
+                modal.innerHTML = '<div class="color-choice-card">' +
+                    '<h4>📁 "' + fileName.substring(0, 20) + (fileName.length > 20 ? '…' : '') + '"</h4>' +
+                    '<p>Выберите цвет:</p>' +
+                    '<div class="color-choice-buttons">' +
+                    '<button class="color-choice-btn green" data-color="green">🟢 Зелёный</button>' +
+                    '<button class="color-choice-btn yellow" data-color="yellow">🟡 Жёлтый</button>' +
+                    '</div></div>';
+                
+                modal.onclick = (e) => {
+                    if (e.target === modal) {
+                        this.closeActiveModal();
+                    }
+                };
+                
+                document.body.appendChild(modal);
+                this.activeModal = modal;
+                
+                const handleColorSelect = (color) => {
+                    this.setCellColor(row, col, color, true);
+                    this.closeActiveModal();
+                };
+                
+                const greenBtn = modal.querySelector('[data-color="green"]');
+                const yellowBtn = modal.querySelector('[data-color="yellow"]');
+                
+                if (greenBtn) greenBtn.onclick = () => handleColorSelect('green');
+                if (yellowBtn) yellowBtn.onclick = () => handleColorSelect('yellow');
+            }
+            
+            showSavingIndicator(show) {
+                if (show && !this.savingIndicator) {
+                    this.savingIndicator = document.createElement('div');
+                    this.savingIndicator.className = 'loading-overlay';
+                    this.savingIndicator.innerHTML = '<div class="loading-spinner">💾 Сохранение данных...</div>';
+                    document.body.appendChild(this.savingIndicator);
+                } else if (!show && this.savingIndicator) {
+                    this.savingIndicator.remove();
+                    this.savingIndicator = null;
+                }
+            }
+            
+            scheduleSave() {
+                if (this.saveTimeout) clearTimeout(this.saveTimeout);
+                this.saveTimeout = setTimeout(() => {
+                    this.saveAllToDB();
+                }, 500);
+            }
+            
+            async saveAllToDB() {
+                if (!this.db) return;
+                
+                this.showSavingIndicator(true);
+                
+                try {
+                    const transaction = this.db.transaction([`${this.dbPrefix}cellData`, `${this.dbPrefix}metaData`], 'readwrite');
+                    const objectStore = transaction.objectStore(`${this.dbPrefix}cellData`);
+                    const metaStore = transaction.objectStore(`${this.dbPrefix}metaData`);
+                    
+                    objectStore.clear();
+                    
+                    for (let [key, data] of this.store.entries()) {
+                        const toSave = {
+                            key: key,
+                            color: data.color,
+                            fileName: data.fileName,
+                            noColor: data.noColor
+                        };
+                        if (data.fileData) {
+                            toSave.fileData = data.fileData;
+                        }
+                        objectStore.add(toSave);
+                    }
+                    
+                    metaStore.put({ id: 'globalFile', data: this.globalFile.data, name: this.globalFile.name });
+                    metaStore.put({ id: 'currentDate', value: this.currentDate });
+                    
+                    return new Promise((resolve) => {
+                        transaction.oncomplete = () => {
+                            this.showSavingIndicator(false);
+                            resolve();
+                        };
+                        transaction.onerror = (error) => {
+                            console.error('Ошибка сохранения:', error);
+                            this.showSavingIndicator(false);
+                            showMessage('❌ Ошибка сохранения данных', true);
+                            resolve();
+                        };
+                    });
+                } catch (error) {
+                    console.error('Ошибка в saveAllToDB:', error);
+                    this.showSavingIndicator(false);
+                    showMessage('❌ Критическая ошибка сохранения', true);
+                }
+            }
+            
+            async loadFromDB() {
+                if (!this.db) return false;
+                
+                return new Promise((resolve) => {
+                    try {
+                        const transaction = this.db.transaction([`${this.dbPrefix}cellData`, `${this.dbPrefix}metaData`], 'readonly');
+                        const objectStore = transaction.objectStore(`${this.dbPrefix}cellData`);
+                        const metaStore = transaction.objectStore(`${this.dbPrefix}metaData`);
+                        
+                        const cellRequest = objectStore.getAll();
+                        let cellsLoaded = false;
+                        let metaLoaded = false;
+                        let globalFileLoaded = false;
+                        
+                        const checkComplete = () => {
+                            if (cellsLoaded && metaLoaded && globalFileLoaded) resolve(true);
+                        };
+                        
+                        cellRequest.onsuccess = () => {
+                            const savedData = cellRequest.result;
+                            if (savedData && savedData.length > 0) {
+                                for (const item of savedData) {
+                                    if (this.store.has(item.key)) {
+                                        const existing = this.store.get(item.key);
+                                        if (!existing.noColor) {
+                                            this.store.set(item.key, {
+                                                color: item.color || existing.color,
+                                                fileData: item.fileData || null,
+                                                fileName: item.fileName || null,
+                                                noColor: false
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+                            cellsLoaded = true;
+                            checkComplete();
+                        };
+                        
+                        cellRequest.onerror = (error) => {
+                            console.error('Ошибка загрузки ячеек:', error);
+                            cellsLoaded = true;
+                            checkComplete();
+                        };
+                        
+                        const dateRequest = metaStore.get('currentDate');
+                        dateRequest.onsuccess = () => {
+                            if (dateRequest.result && dateRequest.result.value) {
+                                this.currentDate = dateRequest.result.value;
+                            }
+                            metaLoaded = true;
+                            checkComplete();
+                        };
+                        
+                        dateRequest.onerror = () => {
+                            metaLoaded = true;
+                            checkComplete();
+                        };
+                        
+                        const fileRequest = metaStore.get('globalFile');
+                        fileRequest.onsuccess = () => {
+                            if (fileRequest.result && fileRequest.result.data) {
+                                this.globalFile.data = fileRequest.result.data;
+                                this.globalFile.name = fileRequest.result.name;
+                            }
+                            globalFileLoaded = true;
+                            checkComplete();
+                        };
+                        
+                        fileRequest.onerror = () => {
+                            globalFileLoaded = true;
+                            checkComplete();
+                        };
+                    } catch (error) {
+                        console.error('Ошибка в loadFromDB:', error);
+                        resolve(false);
+                    }
+                });
+            }
+            
+            async clearAllData() {
+                if (!this.db) return;
+                
+                const confirmMessage = `🗑️ Очистить таблицу ${this.tableNum}?\n\nВсе данные и файлы будут удалены без возможности восстановления!`;
+                
+                if (tg) {
+                    return new Promise((resolve) => {
+                        tg.showConfirm(confirmMessage, (ok) => {
+                            if (ok) {
+                                this.performClear();
+                            }
+                            resolve();
+                        });
+                    });
+                } else {
+                    if (confirm(confirmMessage)) {
+                        this.performClear();
+                    }
+                }
+            }
+            
+            performClear() {
+                this.closeActiveModal();
+                
+                try {
+                    const transaction = this.db.transaction([`${this.dbPrefix}cellData`, `${this.dbPrefix}metaData`], 'readwrite');
+                    const objectStore = transaction.objectStore(`${this.dbPrefix}cellData`);
+                    const metaStore = transaction.objectStore(`${this.dbPrefix}metaData`);
+                    
+                    objectStore.clear();
+                    metaStore.clear();
+                    
+                    transaction.oncomplete = () => {
+                        this.initStore();
+                        this.globalFile = { data: null, name: null };
+                        this.currentDate = '2026-06-01';
+                        showMessage(`🗑️ Таблица ${this.tableNum} очищена`);
+                        this.renderTable();
+                        this.updateGlobalButtonDisplay();
+                        const dateInput = document.getElementById(`dateField${this.tableNum}`);
+                        if (dateInput) dateInput.value = this.currentDate;
+                    };
+                    
+                    transaction.onerror = (error) => {
+                        console.error('Ошибка очистки:', error);
+                        showMessage(`❌ Ошибка очистки таблицы ${this.tableNum}`, true);
+                    };
+                } catch (error) {
+                    console.error('Критическая ошибка при очистке:', error);
+                    showMessage(`❌ Критическая ошибка очистки`, true);
+                }
+            }
+            
+            updateGlobalButtonDisplay() {
+                const btn = document.getElementById(`globalDownloadBtn${this.tableNum}`);
+                if (btn) {
+                    if (this.globalFile.data && this.globalFile.name) {
+                        let displayName = this.globalFile.name;
+                        if (displayName.length > 8) {
+                            displayName = displayName.substring(0, 6) + '…';
+                        }
+                        btn.innerHTML = '📎 ' + displayName;
+                        btn.title = this.globalFile.name;
+                    } else {
+                        btn.innerHTML = '📎 Файл';
+                        btn.title = 'Нажмите для привязки файла';
+                    }
+                }
+            }
+            
+            renderTable() {
+                const thead = document.getElementById(`tableHead${this.tableNum}`);
+                const tbody = document.getElementById(`tableBody${this.tableNum}`);
+                if (!thead || !tbody) return;
+                
+                thead.innerHTML = '';
+                tbody.innerHTML = '';
+                
+                const headerRow = document.createElement('tr');
+                const cornerTh = document.createElement('th');
+                cornerTh.className = 'corner-cell';
+                
+                const num1Span = document.createElement('span');
+                num1Span.className = 'num1';
+                num1Span.innerText = '1';
+                const num2Span = document.createElement('span');
+                num2Span.className = 'num2';
+                num2Span.innerText = '2';
+                cornerTh.appendChild(num1Span);
+                cornerTh.appendChild(num2Span);
+                headerRow.appendChild(cornerTh);
+                
+                for (const col of columns) {
+                    const th = document.createElement('th');
+                    th.innerText = col;
+                    headerRow.appendChild(th);
+                }
+                thead.appendChild(headerRow);
+                
+                for (const r of rows) {
+                    const tr = document.createElement('tr');
+                    const rowHeader = document.createElement('th');
+                    rowHeader.innerText = r;
+                    tr.appendChild(rowHeader);
+                    
+                    for (const c of columns) {
+                        const td = document.createElement('td');
+                        const key = this.makeKey(r, c);
+                        const data = this.store.get(key);
+                        const isNoCol = data && data.noColor === true;
+                        const colorVal = isNoCol ? null : (data ? data.color : 'red');
+                        const bg = this.getColorStyle(colorVal);
+                        
+                        const cellDiv = document.createElement('div');
+                        cellDiv.className = `color-cell cell-t${this.tableNum}`;
+                        if (isNoCol) cellDiv.classList.add('no-color');
+                        cellDiv.setAttribute('data-row', r);
+                        cellDiv.setAttribute('data-col', c);
+                        cellDiv.style.backgroundColor = bg;
+                        
+                        if (!isNoCol) {
+                            if (data && data.fileData) {
+                                cellDiv.innerHTML = '📄';
+                                cellDiv.style.fontSize = '9px';
+                            } else {
+                                cellDiv.innerHTML = '';
+                            }
+                        } else {
+                            cellDiv.innerHTML = '';
+                        }
+                        
+                        cellDiv.title = isNoCol ? (r + ':' + c + ' (неактивна)') : (r + ':' + c + ' (' + (colorNames[colorVal] || 'красный') + (data && data.fileData ? ', есть файл)' : ')'));
+                        
+                        if (!isNoCol) {
+                            cellDiv.onclick = (event) => {
+                                event.stopPropagation();
+                                const cx = event.clientX;
+                                const cy = event.clientY;
+                                this.showCellMenu(r, c, cx, cy);
+                            };
+                            
+                            cellDiv.ontouchend = (e) => {
+                                e.preventDefault();
+                                const touch = e.changedTouches[0];
+                                if (touch) {
+                                    this.showCellMenu(r, c, touch.clientX, touch.clientY);
+                                }
+                            };
+                        }
+                        
+                        td.appendChild(cellDiv);
+                        tr.appendChild(td);
+                    }
+                    tbody.appendChild(tr);
+                }
+            }
+            
+            showCellMenu(row, col, x, y) {
+                if (!popupMenu) return;
+                
+                const data = this.store.get(this.makeKey(row, col));
+                if (data && data.noColor) return;
+                
+                popupMenu.innerHTML = '';
+                
+                const downloadItem = document.createElement('div');
+                downloadItem.className = 'popup-item';
+                downloadItem.innerHTML = data && data.fileData ? '📥 Скачать файл' : '📥 Нет файла';
+                if (data && data.fileData) {
+                    downloadItem.onclick = (e) => {
+                        e.stopPropagation();
+                        this.downloadCellFile(row, col);
+                        hidePopup();
+                    };
+                } else {
+                    downloadItem.style.opacity = '0.5';
+                    downloadItem.style.cursor = 'default';
+                }
+                popupMenu.appendChild(downloadItem);
+                
+                const uploadItem = document.createElement('div');
+                uploadItem.className = 'popup-item';
+                uploadItem.innerHTML = '📤 Загрузить файл';
+                uploadItem.onclick = (e) => {
+                    e.stopPropagation();
+                    const fileInput = document.createElement('input');
+                    fileInput.type = 'file';
+                    fileInput.onchange = (ev) => {
+                        const file = ev.target.files[0];
+                        if (!file) {
+                            showMessage('❌ Выбор файла отменен');
+                            return;
+                        }
+                        
+                        if (file.size > MAX_FILE_SIZE) {
+                            showMessage(`❌ Файл слишком большой (макс. ${MAX_FILE_SIZE / 1024 / 1024}MB)`, true);
+                            return;
+                        }
+                        
+                        const reader = new FileReader();
+                        reader.onload = (loadEv) => {
+                            this.setCellFile(row, col, loadEv.target.result, file.name);
+                        };
+                        reader.onerror = () => {
+                            showMessage('❌ Ошибка чтения файла', true);
+                        };
+                        reader.readAsDataURL(file);
+                        hidePopup();
+                    };
+                    fileInput.click();
+                };
+                popupMenu.appendChild(uploadItem);
+                
+                const cancelItem = document.createElement('div');
+                cancelItem.className = 'popup-item';
+                cancelItem.innerHTML = '❌ Отмена';
+                cancelItem.onclick = () => hidePopup();
+                popupMenu.appendChild(cancelItem);
+                
+                popupMenu.style.left = x + 'px';
+                popupMenu.style.top = y + 'px';
+                popupMenu.classList.add('show');
+                
+                setTimeout(() => {
+                    const rect = popupMenu.getBoundingClientRect();
+                    if (rect.right > window.innerWidth) {
+                        popupMenu.style.left = Math.max(8, window.innerWidth - rect.width - 8) + 'px';
+                    }
+                    if (rect.bottom > window.innerHeight) {
+                        popupMenu.style.top = Math.max(8, window.innerHeight - rect.height - 8) + 'px';
+                    }
+                }, 5);
+            }
+            
+            setupGlobalButton() {
+                const globalBtn = document.getElementById(`globalDownloadBtn${this.tableNum}`);
+                if (!globalBtn) return;
+                
+                globalBtn.onclick = () => {
+                    if (this.globalFile.data && this.globalFile.name) {
+                        this.downloadGlobal();
+                    } else {
+                        this.showGlobalMenu();
+                    }
+                };
+                globalBtn.oncontextmenu = (e) => {
+                    e.preventDefault();
+                    this.showGlobalMenu();
+                };
+            }
+            
+            downloadGlobal() {
+                if (!this.globalFile.data || !this.globalFile.name) {
+                    const msg = '❌ Файл не привязан! Нажмите для привязки файла';
+                    if (tg) {
+                        tg.showAlert(msg);
+                    } else {
+                        alert(msg);
+                    }
+                    return;
+                }
+                
+                try {
+                    let base64 = this.globalFile.data;
+                    if (base64.includes(',')) {
+                        base64 = base64.split(',')[1];
+                    }
+                    
+                    const binaryString = atob(base64);
+                    const bytes = new Uint8Array(binaryString.length);
+                    for (let i = 0; i < binaryString.length; i++) {
+                        bytes[i] = binaryString.charCodeAt(i);
+                    }
+                    
+                    const blob = new Blob([bytes]);
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = this.globalFile.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showMessage('⬇️ Скачан: ' + this.globalFile.name);
+                } catch (error) {
+                    console.error('Ошибка скачивания глобального файла:', error);
+                    showMessage('❌ Ошибка при скачивании файла', true);
+                }
+            }
+            
+            attachGlobal() {
+                const fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) {
+                        showMessage('❌ Выбор файла отменен');
+                        return;
+                    }
+                    
+                    if (file.size > MAX_FILE_SIZE) {
+                        showMessage(`❌ Файл слишком большой (макс. ${MAX_FILE_SIZE / 1024 / 1024}MB)`, true);
+                        return;
+                    }
+                    
+                    const reader = new FileReader();
+                    reader.onload = (loadEvent) => {
+                        this.globalFile.data = loadEvent.target.result;
+                        this.globalFile.name = file.name;
+                        this.updateGlobalButtonDisplay();
+                        this.scheduleSave();
+                        showMessage('✅ Файл привязан: ' + file.name);
+                    };
+                    reader.onerror = () => {
+                        showMessage('❌ Ошибка чтения файла', true);
+                    };
+                    reader.readAsDataURL(file);
+                };
+                fileInput.click();
+            }
+            
+            showGlobalMenu() {
+                if (tg) {
+                    const buttons = [{id: 'attach', type: 'default', text: '📂 Привязать файл'}];
+                    if (this.globalFile.data && this.globalFile.name) {
+                        let shortName = this.globalFile.name;
+                        if (shortName.length > 15) shortName = shortName.substring(0, 12) + '…';
+                        buttons.push({id: 'download', type: 'default', text: '⬇️ Скачать (' + shortName + ')'});
+                        buttons.push({id: 'clear', type: 'destructive', text: '🗑️ Отвязать файл'});
+                    }
+                    buttons.push({id: 'cancel', type: 'cancel', text: 'Отмена'});
+                    
+                    tg.showPopup({
+                        title: 'Управление файлом',
+                        message: this.globalFile.name ? 'Текущий файл: ' + this.globalFile.name : 'Файл не привязан',
+                        buttons: buttons
+                    }, (id) => {
+                        if (id === 'attach') this.attachGlobal();
+                        else if (id === 'download') this.downloadGlobal();
+                        else if (id === 'clear') {
+                            this.globalFile = { data: null, name: null };
+                            this.updateGlobalButtonDisplay();
+                            this.scheduleSave();
+                            showMessage('🗑️ Файл отвязан');
+                        }
+                    });
+                } else {
+                    const action = confirm('Файл: ' + (this.globalFile.name || 'не привязан') + '\n\nOK - привязать новый\nОтмена - скачать (если есть)');
+                    if (action) this.attachGlobal();
+                    else if (this.globalFile.data) this.downloadGlobal();
+                    else alert('Нет привязанного файла');
+                }
+            }
+            
+            setupDateInput() {
+                const dateInput = document.getElementById(`dateField${this.tableNum}`);
+                if (!dateInput) return;
+                
+                dateInput.value = this.currentDate;
+                dateInput.onchange = (e) => {
+                    this.currentDate = e.target.value;
+                    this.scheduleSave();
+                    showMessage('📅 Дата: ' + this.currentDate);
+                };
+            }
+        }
+        
+        // Инициализация IndexedDB
+        const DB_NAME = 'TablesAppDB';
+        const DB_VERSION = 1;
+        
+        async function openDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => resolve(request.result);
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    
+                    if (!db.objectStoreNames.contains('table1_cellData')) {
+                        db.createObjectStore('table1_cellData', { keyPath: 'key' });
+                    }
+                    if (!db.objectStoreNames.contains('table1_metaData')) {
+                        db.createObjectStore('table1_metaData', { keyPath: 'id' });
+                    }
+                    if (!db.objectStoreNames.contains('table2_cellData')) {
+                        db.createObjectStore('table2_cellData', { keyPath: 'key' });
+                    }
+                    if (!db.objectStoreNames.contains('table2_metaData')) {
+                        db.createObjectStore('table2_metaData', { keyPath: 'id' });
+                    }
+                };
+            });
+        }
+        
+        async function startApp() {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'loading-overlay';
+            loadingDiv.innerHTML = '<div class="loading-spinner">📱 Загрузка приложения...</div>';
+            document.body.appendChild(loadingDiv);
+            
+            try {
+                const db = await openDB();
+                
+                const table1 = new TableManager(1, db);
+                const table2 = new TableManager(2, db);
+                
+                tableManagers.table1 = table1;
+                tableManagers.table2 = table2;
+                
+                await Promise.all([
+                    table1.loadFromDB(),
+                    table2.loadFromDB()
+                ]);
+                
+                table1.renderTable();
+                table2.renderTable();
+                
+                table1.setupGlobalButton();
+                table2.setupGlobalButton();
+                
+                table1.setupDateInput();
+                table2.setupDateInput();
+                
+                table1.updateGlobalButtonDisplay();
+                table2.updateGlobalButtonDisplay();
+                
+                const clearBtn1 = document.getElementById('clearDataBtn1');
+                const clearBtn2 = document.getElementById('clearDataBtn2');
+                
+                if (clearBtn1) clearBtn1.onclick = () => table1.clearAllData();
+                if (clearBtn2) clearBtn2.onclick = () => table2.clearAllData();
+                
+                showMessage(`✅ Приложение готово к работе! Данные сохраняются в вашем браузере`);
+            } catch (error) {
+                console.error('Ошибка запуска приложения:', error);
+                showMessage('❌ Критическая ошибка при запуске. Перезагрузите страницу', true);
+            } finally {
+                if (loadingDiv && loadingDiv.remove) {
+                    setTimeout(() => loadingDiv.remove(), 500);
+                }
+            }
+        }
+        
+        // Глобальный обработчик клика для скрытия popup
+        document.addEventListener('click', (e) => {
+            if (popupMenu && !popupMenu.contains(e.target)) {
+                hidePopup();
+            }
+        });
+        
+        // Запуск приложения
+        startApp();
+    </script>
+</body>
+</html>
